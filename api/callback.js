@@ -78,7 +78,7 @@ export default async function handler(req, res) {
     } catch (err) {
       console.error(err);
       return sendPage(res, 500, 'No se pudo guardar el token',
-        `<p><code>${escapeHtml(err.message)}</code></p><p>Revisa la conexión de Upstash Redis en Vercel → Storage.</p>`);
+        `<p><code>${escapeHtml(err.message)}</code></p><p>Revisa <code>REDIS_URL</code> (o la conexión de Upstash) en Vercel → Storage.</p>`);
     }
     return sendPage(res, 200, '¡Conectado! 🎧',
       `<p>${account ? `Cuenta: <b>${escapeHtml(account)}</b>. ` : ''}El widget ya está mostrando tu música,
@@ -96,6 +96,6 @@ export default async function handler(req, res) {
        <li>Ve a <b>Deployments</b> → los tres puntitos del último → <b>Redeploy</b>.</li>
      </ol>
      <p>No se lo pases a nadie: con esto se puede ver lo que escuchas.</p>
-     <p>💡 Si conectas Upstash Redis (README), la próxima vez el token se guarda solo.</p>
+     <p>💡 Si conectas Redis (README), la próxima vez el token se guarda solo.</p>
      ${reminder}`);
 }

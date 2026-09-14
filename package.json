@@ -9,9 +9,12 @@
     "url": "https://github.com/miguelacaceresrios/spotify-widget.git"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "dev": "vercel dev"
+  },
+  "dependencies": {
+    "redis": "6.2.1"
   }
 }

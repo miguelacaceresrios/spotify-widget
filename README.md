@@ -9,7 +9,7 @@ Banner para el footer de tu web que muestra **en tiempo real** lo que estás esc
 - Si no suena nada, muestra lo último que escuchaste ("Escuchado hace 2 horas")
 - Funciona con podcasts
 - Se adapta al ancho de pantalla, incluso en celular
-- **Gratis**: corre en el plan Hobby de Vercel y usa Upstash Redis gratis; no necesita un servidor propio
+- **Gratis**: corre en el plan Hobby de Vercel con un Redis gratis; no necesita un servidor propio
 
 ---
 
@@ -54,12 +54,19 @@ Todo el proceso se hace desde el navegador. No hace falta instalar nada.
    ```
 4. Haz **Deploy**. Vercel te da una URL tipo `https://tu-proyecto.vercel.app`.
 
-### 3. Conectar Upstash Redis (gratis)
+### 3. Conectar Redis (gratis)
 
 Aquí se guarda tu token, así no tienes que copiarlo a mano ni redesplegar cada vez que lo renuevas.
+Funciona con cualquiera de estas dos opciones:
 
-1. En tu proyecto de Vercel ve a **Storage → Create Database → Upstash for Redis**.
-2. Elige el plan **Free** y conéctalo al proyecto. Esto crea solas las variables `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
+| Opción | Variables que usa |
+|---|---|
+| **Redis** (Redis Cloud, plan Free de 30 MB) | `REDIS_URL` |
+| **Upstash for Redis** (plan Free) | `KV_REST_API_URL` + `KV_REST_API_TOKEN` |
+
+1. En tu proyecto de Vercel ve a **Storage → Create Database**, elige una de las dos con el plan **Free** y conéctala al proyecto.
+2. Revisa en **Settings → Environment Variables** que aparezcan esas variables.
+   Si creaste la base de datos fuera de Vercel, agrega `REDIS_URL` a mano, tipo `redis://default:CONTRASEÑA@HOST:PUERTO`.
 3. Ve a **Deployments**, abre los tres puntitos del último deploy y dale **Redeploy**.
 
 ### 4. Conectar tu cuenta de Spotify
@@ -155,7 +162,8 @@ Empieza siempre por `/api/status`: te dice qué falta.
 | Síntoma | Solución |
 |---|---|
 | `"configured": false` | Faltan `SPOTIFY_CLIENT_ID` o `SPOTIFY_CLIENT_SECRET`, o no hiciste **Redeploy** después de agregarlas |
-| `"storage": "env"` y quieres usar Redis | Conecta Upstash en **Storage** y dale **Redeploy** |
+| `"storage": "env"` y quieres usar Redis | Falta `REDIS_URL` (o las variables de Upstash): conéctalo en **Storage** y dale **Redeploy** |
+| `storage_error` o "No se pudo guardar el token" | `REDIS_URL` está mal copiada o la base de datos está pausada |
 | `"token": "not_connected"` | Entra a `/api/login?key=TU_WIDGET_ADMIN_KEY` |
 | `"token": "expired"` | Pasaron los 6 meses o revocaste el acceso: vuelve a entrar a `/api/login?key=…` |
 | `INVALID_CLIENT: Invalid redirect URI` | La Redirect URI no coincide exactamente con `https://tu-proyecto.vercel.app/api/callback` |
