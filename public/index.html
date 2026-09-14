@@ -381,7 +381,7 @@
       const res = await fetch(API, { cache: 'no-store' });
       const data = await res.json();
       if (data.status === 'error') {
-        if (data.error === 'not_configured') return renderError(TEXT.setup);
+        if (data.error === 'not_configured' || data.error === 'not_connected') return renderError(TEXT.setup);
         throw new Error(data.error);
       }
       // "age" = segundos que la respuesta pasó en la CDN; lo sumamos al progreso

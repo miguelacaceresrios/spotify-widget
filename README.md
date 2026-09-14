@@ -9,7 +9,7 @@ Banner para el footer de tu web que muestra **en tiempo real** lo que estás esc
 - Si no suena nada, muestra lo último que escuchaste ("Escuchado hace 2 horas")
 - Funciona con podcasts
 - Se adapta al ancho de pantalla, incluso en celular
-- **Gratis**: corre en el plan Hobby de Vercel y no necesita un servidor propio
+- **Gratis**: corre en el plan Hobby de Vercel y usa Upstash Redis gratis; no necesita un servidor propio
 
 ---
 
@@ -17,14 +17,17 @@ Banner para el footer de tu web que muestra **en tiempo real** lo que estás esc
 
 ```
 Tu web ──iframe──▶ public/index.html ──cada 5 s──▶ /api/now-playing ──▶ Spotify
+                                                         │
+                                          Upstash Redis (guarda el refresh token)
 ```
 
 | Archivo | Qué hace |
 |---|---|
 | `public/index.html` | El banner. Solo consulta mientras se ve en pantalla y la barra avanza sola entre consultas |
 | `api/now-playing.js` | Pregunta a Spotify qué suena y responde en JSON. La CDN de Vercel guarda la respuesta 5 s y la comparte entre todas las visitas |
-| `api/login.js` · `api/callback.js` | Sirven para sacar tu refresh token la primera vez. Después se desactivan solos |
-| `lib/spotify.js` | Tokens y llamadas a la API de Spotify |
+| `api/login.js` · `api/callback.js` | Conectan (o reconectan) tu cuenta de Spotify y guardan el token |
+| `api/status.js` | Diagnóstico: qué falta configurar y cuántos días le quedan al token |
+| `lib/` | Tokens, almacenamiento y utilidades |
 
 ---
 
@@ -36,37 +39,72 @@ Todo el proceso se hace desde el navegador. No hace falta instalar nada.
 
 1. Entra a https://developer.spotify.com/dashboard y haz clic en **Create app**.
 2. En **APIs used** marca **Web API**.
-3. En **Redirect URIs** pon por ahora `https://example.com/callback`. La cambias en el paso 3.
+3. En **Redirect URIs** pon por ahora `https://example.com/callback`. La cambias en el paso 4.
 4. Guarda el **Client ID** y el **Client Secret**.
 
 ### 2. Desplegar en Vercel
 
 1. En https://vercel.com/new importa este repo (o tu fork).
-2. Framework Preset: **Other**. No toques nada más.
+2. Framework Preset: **Other**.
 3. En **Environment Variables** agrega:
    ```
    SPOTIFY_CLIENT_ID      = tu client id
    SPOTIFY_CLIENT_SECRET  = tu client secret
+   WIDGET_ADMIN_KEY       = una contraseña que inventes
    ```
 4. Haz **Deploy**. Vercel te da una URL tipo `https://tu-proyecto.vercel.app`.
 
-Ya puedes ver el diseño con datos de ejemplo en `https://tu-proyecto.vercel.app/?demo`.
+### 3. Conectar Upstash Redis (gratis)
 
-### 3. Conectar tu cuenta
+Aquí se guarda tu token, así no tienes que copiarlo a mano ni redesplegar cada vez que lo renuevas.
+
+1. En tu proyecto de Vercel ve a **Storage → Create Database → Upstash for Redis**.
+2. Elige el plan **Free** y conéctalo al proyecto. Esto crea solas las variables `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
+3. Ve a **Deployments**, abre los tres puntitos del último deploy y dale **Redeploy**.
+
+### 4. Conectar tu cuenta de Spotify
 
 1. En el dashboard de Spotify, abre tu app y ve a **Settings → Redirect URIs**. Pon exactamente:
    ```
    https://tu-proyecto.vercel.app/api/callback
    ```
 2. En **User Management**, verifica que esté tu cuenta de Spotify.
-3. Abre `https://tu-proyecto.vercel.app/api/login` y acepta los permisos.
-4. Copia el **refresh token** que aparece.
-5. En Vercel, ve a **Settings → Environment Variables** y agrega `SPOTIFY_REFRESH_TOKEN` con ese valor.
-6. En **Deployments**, abre los tres puntitos del último deploy y dale **Redeploy**.
+3. Abre `https://tu-proyecto.vercel.app/api/login?key=TU_WIDGET_ADMIN_KEY` y acepta los permisos.
+4. Listo 🎶 Aparece "¡Conectado!" y un botón para agregar el recordatorio de renovación a Google Calendar.
 
-Abre `https://tu-proyecto.vercel.app` y deberías ver tu música 🎶
+Para revisar que todo esté bien, abre `https://tu-proyecto.vercel.app/api/status`:
 
-> Spotify ya no acepta `http://localhost` como redirect. Por eso el login se hace desde la URL de Vercel.
+```json
+{ "configured": true, "storage": "redis", "admin_key": true, "token": "ok", "days_left": 180 }
+```
+
+---
+
+## 🔄 Renovar cada 6 meses
+
+Desde junio de 2026, Spotify hace que los refresh tokens **venzan 6 meses después de autorizar**,
+y refrescarlos no alarga ese plazo. No hay forma de evitarlo, pero renovarlo toma un minuto:
+
+1. Abre `https://tu-proyecto.vercel.app/api/login?key=TU_WIDGET_ADMIN_KEY`.
+2. Acepta en Spotify.
+
+Con Redis no hay que tocar nada en Vercel. Para saber cuándo te toca:
+- Usa el botón **📅 Agregar recordatorio a Google Calendar** que aparece al conectar. Crea un aviso 7 días antes.
+- O revisa `days_left` en `/api/status`.
+
+Si se te pasa la fecha, el banner muestra "Sin conexión con Spotify" hasta que lo renueves.
+
+<details>
+<summary>Sin Redis (modo manual)</summary>
+
+Si no conectas Upstash, `/api/callback` te muestra el token para que lo copies:
+
+1. Crea en Vercel `SPOTIFY_REFRESH_TOKEN` con el token y `SPOTIFY_AUTHORIZED_AT` con la fecha que te indica.
+2. Dale **Redeploy**.
+
+La primera vez puedes entrar a `/api/login` sin clave. Para renovarlo más adelante necesitas `?key=TU_WIDGET_ADMIN_KEY`,
+y después tienes que reemplazar la variable y redesplegar otra vez.
+</details>
 
 ---
 
@@ -112,12 +150,18 @@ Todo está en `public/index.html`:
 
 ## Problemas comunes
 
+Empieza siempre por `/api/status`: te dice qué falta.
+
 | Síntoma | Solución |
 |---|---|
+| `"configured": false` | Faltan `SPOTIFY_CLIENT_ID` o `SPOTIFY_CLIENT_SECRET`, o no hiciste **Redeploy** después de agregarlas |
+| `"storage": "env"` y quieres usar Redis | Conecta Upstash en **Storage** y dale **Redeploy** |
+| `"token": "not_connected"` | Entra a `/api/login?key=TU_WIDGET_ADMIN_KEY` |
+| `"token": "expired"` | Pasaron los 6 meses o revocaste el acceso: vuelve a entrar a `/api/login?key=…` |
 | `INVALID_CLIENT: Invalid redirect URI` | La Redirect URI no coincide exactamente con `https://tu-proyecto.vercel.app/api/callback` |
-| `INVALID_CLIENT: Invalid client` | El `SPOTIFY_CLIENT_ID` está mal copiado (debe tener 32 caracteres) |
-| El banner dice "Falta configurar el widget" | Falta una variable de entorno, o no hiciste **Redeploy** después de agregarla |
-| El banner dice "Sin conexión con Spotify" | Revisa los logs en Vercel (**Deployments → Functions**). Si ves un error 403, tu cuenta no está en **User Management**; en modo desarrollo, Spotify también puede exigir Premium a la cuenta dueña de la app |
-| Quiero generar otro token | Borra `SPOTIFY_REFRESH_TOKEN` en Vercel, haz Redeploy y vuelve a entrar a `/api/login` |
+| `INVALID_CLIENT: Invalid client` | El Client ID está mal copiado (debe tener 32 caracteres) |
+| "Clave incorrecta" o "Falta WIDGET_ADMIN_KEY" | Revisa la variable en Vercel y redespliega |
+| El banner dice "Sin conexión con Spotify" y `token` es `ok` | Revisa los logs en Vercel. Si ves un 403, tu cuenta no está en **User Management**; en modo desarrollo, Spotify también puede exigir Premium a la cuenta dueña de la app |
+| `DEPLOYMENT_NOT_FOUND` | El dominio no apunta a ningún deploy: haz deploy de nuevo desde **Deployments** |
 
 > 🔒 Las claves van **solo** en las variables de entorno de Vercel. Nunca subas un `.env` con valores reales.
