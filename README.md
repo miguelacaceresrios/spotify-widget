@@ -1,14 +1,13 @@
 # 🎧 spotify-widget
 
-Banner para el footer de tu web que muestra **en tiempo real** lo que estás escuchando en Spotify.
+Banner que muestra lo que estás escuchando en Spotify, para tu **perfil de GitHub** o para tu web.
 
 ![Vista previa del banner](docs/preview.png)
 
 - Portada del álbum con el fondo desenfocado con sus colores
-- Título, artista y barra de progreso que avanza en vivo
+- Título, artista y barra de progreso
 - Si no suena nada, muestra lo último que escuchaste ("Escuchado hace 2 horas")
 - Funciona con podcasts
-- Se adapta al ancho de pantalla, incluso en celular
 - **Gratis**: corre en el plan Hobby de Vercel con un Redis gratis; no necesita un servidor propio
 
 ---
@@ -16,18 +15,21 @@ Banner para el footer de tu web que muestra **en tiempo real** lo que estás esc
 ## Cómo funciona
 
 ```
-Tu web ──iframe──▶ public/index.html ──cada 5 s──▶ /api/now-playing ──▶ Spotify
-                                                         │
-                                          Upstash Redis (guarda el refresh token)
+README de GitHub ──<img>───▶ /api/banner       ─┐
+Tu web          ──iframe──▶ public/index.html ─┴─▶ Spotify
+                                                    │
+                                     Redis (guarda el refresh token)
 ```
 
 | Archivo | Qué hace |
 |---|---|
-| `public/index.html` | El banner. Solo consulta mientras se ve en pantalla y la barra avanza sola entre consultas |
-| `api/now-playing.js` | Pregunta a Spotify qué suena y responde en JSON. La CDN de Vercel guarda la respuesta 5 s y la comparte entre todas las visitas |
+| `api/banner.js` | El banner como **imagen SVG** para GitHub, con la portada y la fuente incrustadas |
+| `api/open.js` | Redirige a la canción que suena (para el enlace del banner en GitHub) |
+| `public/index.html` | El banner en HTML para webs: se actualiza solo cada 5 s y la barra avanza en vivo |
+| `api/now-playing.js` | Lo que suena, en JSON (lo usa el banner HTML) |
 | `api/login.js` · `api/callback.js` | Conectan (o reconectan) tu cuenta de Spotify y guardan el token |
 | `api/status.js` | Diagnóstico: qué falta configurar y cuántos días le quedan al token |
-| `lib/` | Tokens, almacenamiento y utilidades |
+| `lib/` | Tokens, almacenamiento, dibujo del SVG y utilidades |
 
 ---
 
@@ -115,7 +117,26 @@ y después tienes que reemplazar la variable y redesplegar otra vez.
 
 ---
 
-## Ponerlo en tu web
+## Ponerlo en tu perfil de GitHub
+
+En el `README.md` de tu repo especial (`tu-usuario/tu-usuario`), donde quieras que aparezca (por ejemplo al final):
+
+```html
+<p align="center">
+  <a href="https://tu-proyecto.vercel.app/api/open">
+    <img src="https://tu-proyecto.vercel.app/api/banner" width="100%" alt="Lo que estoy escuchando en Spotify">
+  </a>
+</p>
+```
+
+- Al hacer clic se abre la canción que está sonando.
+- GitHub no ejecuta JavaScript, así que la imagen se actualiza **cada vez que alguien recarga tu perfil**. Mientras
+  la página está abierta, la barra de progreso avanza sola.
+- Para ver el diseño sin conectar Spotify: `https://tu-proyecto.vercel.app/api/banner?demo`.
+
+## Ponerlo en una web
+
+Si en vez de GitHub lo quieres en tu propia página, usa la versión HTML, que se actualiza sola sin recargar:
 
 ```html
 <iframe
@@ -127,31 +148,30 @@ y después tienes que reemplazar la variable y redesplegar otra vez.
 </iframe>
 ```
 
+Altura recomendada: **120 a 160px**. Si mide menos de ~112px se oculta la barra de progreso.
+
 ### Opciones
 
-Se agregan a la URL del iframe, por ejemplo `https://tu-proyecto.vercel.app/?lang=en&rounded=0`.
+Funcionan en las dos versiones: `/api/banner?lang=en&rounded=0` o `/?lang=en&rounded=0`.
 
 | Opción | Qué hace |
 |---|---|
 | `?lang=en` | Textos en inglés |
-| `?rounded=0` | Sin esquinas redondeadas (para un footer de lado a lado) |
+| `?rounded=0` | Sin esquinas redondeadas |
 | `?demo` | Datos de ejemplo, sin conectarse a Spotify |
-
-Altura recomendada: **120 a 160px**. Si mide menos de ~112px se oculta la barra de progreso.
-En pantallas angostas (menos de 640px) se oculta la columna del reloj.
 
 ---
 
 ## Personalización
 
-Todo está en `public/index.html`:
+| Qué | Imagen de GitHub (`lib/svg.js`) | Versión web (`public/index.html`) |
+|---|---|---|
+| Color verde | `GREEN` | `--green` |
+| Textos | objeto `TEXT` | objeto `TEXT` |
+| Tamaño | `W` y `H` | alto del iframe |
+| Frecuencia de consulta | cada recarga del perfil | `POLL_MS` |
 
-| Qué | Dónde |
-|---|---|
-| Color verde | `--green` |
-| Redondeo | `--radius` |
-| Textos | objeto `TEXT` |
-| Frecuencia de consulta | `POLL_MS` |
+La fuente es [Poppins](https://github.com/itfoundry/Poppins) (licencia OFL, incluida en `assets/fonts/`).
 
 ---
 

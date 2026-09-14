@@ -196,26 +196,6 @@
   .banner[data-status="recent"] .progress,
   .banner[data-status="offline"] .progress { display: none; }
 
-  /* ── Columna derecha ────────────────────────────────── */
-
-  .side {
-    flex: none;
-    align-self: stretch;
-    max-width: 30%;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-end;
-    padding-block: 2px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .clock { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 7px; }
-  .clock svg { width: 14px; height: 14px; color: var(--green); }
-  .context { max-width: 100%; gap: 7px; }
-  .context svg { width: 13px; height: 13px; flex: none; }
-  .context span { overflow: hidden; text-overflow: ellipsis; }
-
   /* ── Cargando ───────────────────────────────────────── */
 
   .banner.loading .cover,
@@ -226,13 +206,11 @@
     color: transparent;
     border-radius: 6px;
   }
-  .banner.loading .top .pill,
-  .banner.loading .side .context { visibility: hidden; }
+  .banner.loading .top .pill { visibility: hidden; }
   @keyframes shimmer { to { background-position: -200% 0; } }
 
   /* ── Tamaños ────────────────────────────────────────── */
 
-  @media (max-width: 640px) { .side { display: none; } }
   @media (max-height: 112px) { .progress { display: none; } }
   @media (max-width: 380px) { .brand span { display: none; } }
 
@@ -269,19 +247,6 @@
         <div class="bar"><i></i></div>
         <span class="duration">0:00</span>
       </div>
-    </div>
-
-    <div class="side">
-      <div class="clock">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>
-        <span class="time"></span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-        <span class="date"></span>
-      </div>
-      <span class="pill muted context" hidden>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span class="album"></span>
-      </span>
     </div>
   </div>
 </a>
@@ -323,7 +288,6 @@
     status: 'playing',
     title: lang === 'en' ? 'Sunset Boulevard' : 'Atardecer en la costa',
     artist: 'Los Ejemplos',
-    album: 'Demo',
     cover: DEMO_COVER,
     url: 'https://open.spotify.com',
     duration_ms: 183000,
@@ -341,10 +305,6 @@
   const elapsedEl  = $('.elapsed');
   const durationEl = $('.duration');
   const fillEl     = $('.bar i');
-  const contextEl  = $('.context');
-  const albumEl    = $('.album');
-  const timeEl     = $('.time');
-  const dateEl     = $('.date');
 
   let state = null;       // última respuesta de la API
   let receivedAt = 0;     // performance.now() en el que ese progreso era real
@@ -353,6 +313,7 @@
   let inflight = false;
   let inView = true;
   let lastSecond = -1;
+  let failures = 0;       // errores seguidos de la API
 
   const fmt = ms => {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -386,10 +347,12 @@
       }
       // "age" = segundos que la respuesta pasó en la CDN; lo sumamos al progreso
       const ageMs = (Number(res.headers.get('age')) || 0) * 1000;
+      failures = 0;
       render(data, ageMs);
     } catch (err) {
       console.warn('[spotify-widget]', err.message);
-      if (!state) renderError(TEXT.error);
+      // Un error suelto no borra la canción; varios seguidos sí
+      if (!state || ++failures >= 3) renderError(TEXT.error);
     } finally {
       inflight = false;
       timer = setTimeout(poll, POLL_MS);
@@ -420,13 +383,10 @@
         setTitle(TEXT.nothing);
         artistEl.textContent = TEXT.silence;
         setArt(null);
-        contextEl.hidden = true;
       } else {
         setTitle(data.title);
         artistEl.textContent = data.artist || '';
         setArt(data.cover);
-        albumEl.textContent = data.album || '';
-        contextEl.hidden = !data.album;
       }
       durationEl.textContent = fmt(data.duration_ms || 0);
       lastSecond = -1;
@@ -449,7 +409,6 @@
     pillText.textContent = TEXT.offline;
     setTitle(TEXT.nothing);
     artistEl.textContent = message;
-    contextEl.hidden = true;
     setArt(null);
   }
 
@@ -485,6 +444,9 @@
       coverImg.hidden = false;
       coverPh.hidden = true;
       swapBackground(url);
+    };
+    img.onerror = () => {
+      if (state?.cover === url) setArt(null);
     };
     img.src = url;
   }
@@ -523,17 +485,6 @@
     requestAnimationFrame(tick);
   }
 
-  // ── Reloj ────────────────────────────────────────────────
-
-  const timeFmt = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' });
-  const dateFmt = new Intl.DateTimeFormat(lang, { weekday: 'short', month: 'short', day: 'numeric' });
-  function clock() {
-    const now = new Date();
-    timeEl.textContent = timeFmt.format(now);
-    dateEl.textContent = dateFmt.format(now);
-    if (state?.status === 'recent') renderStatus();
-  }
-
   // ── Arranque ─────────────────────────────────────────────
   // Solo consulta mientras el banner se ve en pantalla
 
@@ -549,8 +500,8 @@
   window.addEventListener('resize', () => requestAnimationFrame(fitTitle));
   document.fonts?.ready.then(fitTitle);
 
-  clock();
-  setInterval(clock, 10000);
+  // "Escuchado hace X" se actualiza aunque no cambie la canción
+  setInterval(() => { if (state?.status === 'recent') renderStatus(); }, 30000);
   requestAnimationFrame(tick);
 })();
 </script>
