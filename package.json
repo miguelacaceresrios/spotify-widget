@@ -1,0 +1,17 @@
+{
+  "name": "spotify-widget",
+  "version": "2.0.0",
+  "description": "Banner de Spotify en tiempo real para el footer de tu web, listo para Vercel",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/miguelacaceresrios/spotify-widget.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}

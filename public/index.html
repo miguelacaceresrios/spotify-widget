@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spotify · Now Playing</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #1ed760;
+    --radius: 18px;
+    --pad: clamp(10px, 11vh, 18px);
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: transparent; }
+  body {
+    font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+
+  /* ── Banner ─────────────────────────────────────────── */
+
+  .banner {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    height: 100%;
+    min-height: 88px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #181818;
+    color: inherit;
+    text-decoration: none;
+  }
+  .banner[href] { cursor: pointer; }
+
+  .bg {
+    position: absolute;
+    inset: -30%;
+    z-index: -2;
+    background: center / cover no-repeat;
+    filter: blur(60px) saturate(1.4) brightness(.8);
+    opacity: 0;
+    transition: opacity .9s ease;
+  }
+  .bg.on { opacity: 1; }
+
+  .banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.4) 55%, rgba(0,0,0,.58) 100%);
+  }
+
+  .content {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2.4vw, 26px);
+    padding: var(--pad);
+  }
+
+  /* ── Portada ────────────────────────────────────────── */
+
+  .cover {
+    position: relative;
+    flex: none;
+    height: min(100%, 30vw, 200px);
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #282828;
+    box-shadow: 0 10px 28px rgba(0,0,0,.5);
+  }
+  .cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity .5s ease;
+  }
+  .cover .placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .cover .placeholder svg { width: 42%; height: 42%; opacity: .9; }
+
+  /* ── Texto ──────────────────────────────────────────── */
+
+  .meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1px, 1.6vh, 6px);
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 0;
+  }
+  .brand { display: inline-flex; align-items: center; gap: 6px; }
+  .brand svg { width: 18px; height: 18px; flex: none; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px 2px 8px;
+    border-radius: 999px;
+    background: var(--green);
+    color: #000;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pill.muted { background: rgba(255,255,255,.18); color: #fff; }
+
+  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; flex: none; }
+  .eq i {
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: currentColor;
+    transform-origin: bottom;
+    animation: eq .9s ease-in-out infinite;
+  }
+  .eq i:nth-child(2) { animation-delay: -.3s; }
+  .eq i:nth-child(3) { animation-delay: -.6s; }
+  .pill.muted { padding-left: 10px; }
+  .pill.muted .eq { display: none; }
+  @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+  .title {
+    font-weight: 700;
+    font-size: clamp(17px, min(4.2vw, 23vh), 36px);
+    line-height: 1.15;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .title span { display: inline-block; }
+  .title.marquee {
+    text-overflow: clip;
+    padding-left: 10px;
+    margin-left: -10px;
+    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 28px), transparent);
+  }
+  .title.marquee span { animation: marquee var(--dur, 8s) ease-in-out infinite alternate; }
+  @keyframes marquee { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift, 0)); } }
+
+  .artist {
+    font-size: clamp(12px, min(1.9vw, 11vh), 16px);
+    color: rgba(255,255,255,.72);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: rgba(255,255,255,.72);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,.25);
+    overflow: hidden;
+  }
+  .bar i { display: block; width: 0; height: 100%; border-radius: inherit; background: #fff; }
+  .banner[data-status="recent"] .progress,
+  .banner[data-status="offline"] .progress { display: none; }
+
+  /* ── Columna derecha ────────────────────────────────── */
+
+  .side {
+    flex: none;
+    align-self: stretch;
+    max-width: 30%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-block: 2px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .clock { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 7px; }
+  .clock svg { width: 14px; height: 14px; color: var(--green); }
+  .context { max-width: 100%; gap: 7px; }
+  .context svg { width: 13px; height: 13px; flex: none; }
+  .context span { overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Cargando ───────────────────────────────────────── */
+
+  .banner.loading .cover,
+  .banner.loading .title span,
+  .banner.loading .artist span {
+    background: linear-gradient(90deg, #262626 0%, #333 50%, #262626 100%) 0 0 / 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+    color: transparent;
+    border-radius: 6px;
+  }
+  .banner.loading .top .pill,
+  .banner.loading .side .context { visibility: hidden; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* ── Tamaños ────────────────────────────────────────── */
+
+  @media (max-width: 640px) { .side { display: none; } }
+  @media (max-height: 112px) { .progress { display: none; } }
+  @media (max-width: 380px) { .brand span { display: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .eq i, .title.marquee span, .banner.loading * { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<a class="banner loading" data-status="loading" target="_blank" rel="noopener">
+  <div class="content">
+    <div class="cover">
+      <img alt="" hidden>
+      <div class="placeholder">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1ed760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+      </div>
+    </div>
+
+    <div class="meta">
+      <div class="top">
+        <span class="brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1ed760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          <span>Spotify</span>
+        </span>
+        <span class="pill status"><span class="eq"><i></i><i></i><i></i></span><span class="status-text">&nbsp;</span></span>
+      </div>
+
+      <div class="title"><span>Cargando canción</span></div>
+      <div class="artist"><span>Cargando artista</span></div>
+
+      <div class="progress">
+        <span class="elapsed">0:00</span>
+        <div class="bar"><i></i></div>
+        <span class="duration">0:00</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="clock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>
+        <span class="time"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span class="date"></span>
+      </div>
+      <span class="pill muted context" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="album"></span>
+      </span>
+    </div>
+  </div>
+</a>
+
+<script>
+(() => {
+  // ── Opciones por URL: ?lang=en  ?rounded=0 ───────────────
+  const params = new URLSearchParams(location.search);
+  const lang = params.get('lang') === 'en' ? 'en' : 'es';
+  if (params.get('rounded') === '0') document.documentElement.style.setProperty('--radius', '0px');
+  document.documentElement.lang = lang;
+
+  const TEXT = {
+    es: { playing: 'Sonando ahora', paused: 'En pausa', recent: 'Escuchado', offline: 'Sin actividad',
+          nothing: 'Nada sonando ahora', silence: 'Spotify está en silencio', error: 'Sin conexión con Spotify',
+          setup: 'Falta configurar el widget (mira el README)' },
+    en: { playing: 'Now Playing', paused: 'Paused', recent: 'Played', offline: 'Offline',
+          nothing: 'Nothing playing', silence: 'Spotify is quiet right now', error: 'Can’t reach Spotify',
+          setup: 'Widget not configured yet (see the README)' },
+  }[lang];
+
+  const API = '/api/now-playing';
+  const POLL_MS = 5000;
+
+  // ?demo → datos de ejemplo, sin llamar a la API (para probar el diseño)
+  const DEMO = params.has('demo');
+  const demoStart = performance.now();
+  const DEMO_COVER = 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+      <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2d3a6b"/><stop offset=".55" stop-color="#c9637a"/><stop offset="1" stop-color="#f3b36b"/>
+      </linearGradient></defs>
+      <rect width="300" height="300" fill="url(#s)"/>
+      <circle cx="150" cy="190" r="62" fill="#ffd9a0" opacity=".9"/>
+      <rect y="200" width="300" height="100" fill="#1b2140"/>
+      <path d="M0 214h300M30 232h240M70 250h160M110 268h80" stroke="#f3b36b" stroke-width="4" opacity=".55"/>
+    </svg>`);
+  const demoData = () => ({
+    status: 'playing',
+    title: lang === 'en' ? 'Sunset Boulevard' : 'Atardecer en la costa',
+    artist: 'Los Ejemplos',
+    album: 'Demo',
+    cover: DEMO_COVER,
+    url: 'https://open.spotify.com',
+    duration_ms: 183000,
+    progress_ms: (performance.now() - demoStart + 67000) % 183000,
+  });
+
+  const $ = sel => banner.querySelector(sel);
+  const banner     = document.querySelector('.banner');
+  const coverImg   = $('.cover img');
+  const coverPh    = $('.cover .placeholder');
+  const pill       = $('.status');
+  const pillText   = $('.status-text');
+  const titleEl    = $('.title');
+  const artistEl   = $('.artist');
+  const elapsedEl  = $('.elapsed');
+  const durationEl = $('.duration');
+  const fillEl     = $('.bar i');
+  const contextEl  = $('.context');
+  const albumEl    = $('.album');
+  const timeEl     = $('.time');
+  const dateEl     = $('.date');
+
+  let state = null;       // última respuesta de la API
+  let receivedAt = 0;     // performance.now() en el que ese progreso era real
+  let lastPoll = 0;
+  let timer = null;
+  let inflight = false;
+  let inView = true;
+  let lastSecond = -1;
+
+  const fmt = ms => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  const ago = iso => {
+    const diff = (new Date(iso) - Date.now()) / 1000;
+    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+    const units = [['day', 86400], ['hour', 3600], ['minute', 60]];
+    for (const [unit, secs] of units) {
+      if (Math.abs(diff) >= secs) return rtf.format(Math.round(diff / secs), unit);
+    }
+    return rtf.format(0, 'minute');
+  };
+
+  // ── Datos ─────────────────────────────────────────────────
+
+  async function poll() {
+    clearTimeout(timer);
+    if (!inView || document.hidden || inflight) return;
+    inflight = true;
+    lastPoll = performance.now();
+    try {
+      if (DEMO) return render(demoData(), 0);
+      const res = await fetch(API, { cache: 'no-store' });
+      const data = await res.json();
+      if (data.status === 'error') {
+        if (data.error === 'not_configured') return renderError(TEXT.setup);
+        throw new Error(data.error);
+      }
+      // "age" = segundos que la respuesta pasó en la CDN; lo sumamos al progreso
+      const ageMs = (Number(res.headers.get('age')) || 0) * 1000;
+      render(data, ageMs);
+    } catch (err) {
+      console.warn('[spotify-widget]', err.message);
+      if (!state) renderError(TEXT.error);
+    } finally {
+      inflight = false;
+      timer = setTimeout(poll, POLL_MS);
+    }
+  }
+
+  // ── Pintar ───────────────────────────────────────────────
+
+  function render(data, ageMs) {
+    const changed = !state
+      || state.url !== data.url
+      || state.title !== data.title
+      || (state.status === 'offline') !== (data.status === 'offline');
+    state = data;
+    receivedAt = performance.now() - ageMs;
+
+    banner.classList.remove('loading');
+    banner.dataset.status = data.status;
+    if (data.url) banner.href = data.url; else banner.removeAttribute('href');
+    banner.setAttribute('aria-label', data.status === 'offline'
+      ? TEXT.nothing
+      : `${TEXT[data.status]}: ${data.title} · ${data.artist}`);
+
+    renderStatus();
+
+    if (changed) {
+      if (data.status === 'offline') {
+        setTitle(TEXT.nothing);
+        artistEl.textContent = TEXT.silence;
+        setArt(null);
+        contextEl.hidden = true;
+      } else {
+        setTitle(data.title);
+        artistEl.textContent = data.artist || '';
+        setArt(data.cover);
+        albumEl.textContent = data.album || '';
+        contextEl.hidden = !data.album;
+      }
+      durationEl.textContent = fmt(data.duration_ms || 0);
+      lastSecond = -1;
+    }
+  }
+
+  function renderStatus() {
+    const { status } = state;
+    pill.classList.toggle('muted', status !== 'playing');
+    pillText.textContent = status === 'recent' ? `${TEXT.recent} ${ago(state.played_at)}` : TEXT[status];
+  }
+
+  function renderError(message) {
+    state = null;
+    banner.classList.remove('loading');
+    banner.dataset.status = 'offline';
+    banner.removeAttribute('href');
+    banner.setAttribute('aria-label', message);
+    pill.classList.add('muted');
+    pillText.textContent = TEXT.offline;
+    setTitle(TEXT.nothing);
+    artistEl.textContent = message;
+    contextEl.hidden = true;
+    setArt(null);
+  }
+
+  function setTitle(text) {
+    titleEl.classList.remove('marquee');
+    titleEl.firstElementChild.textContent = text;
+    requestAnimationFrame(fitTitle);
+  }
+
+  // Si el título no cabe, se desliza de lado a lado
+  function fitTitle() {
+    const span = titleEl.firstElementChild;
+    titleEl.classList.remove('marquee');
+    const overflow = span.scrollWidth - titleEl.clientWidth;
+    if (overflow > 2) {
+      titleEl.style.setProperty('--shift', `${-(overflow + 28)}px`);
+      titleEl.style.setProperty('--dur', `${Math.max(5, overflow / 22)}s`);
+      titleEl.classList.add('marquee');
+    }
+  }
+
+  function setArt(url) {
+    if (!url) {
+      coverImg.hidden = true;
+      coverPh.hidden = false;
+      swapBackground(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (state?.cover !== url) return; // llegó tarde, ya cambió la canción
+      coverImg.src = url;
+      coverImg.hidden = false;
+      coverPh.hidden = true;
+      swapBackground(url);
+    };
+    img.src = url;
+  }
+
+  function swapBackground(url) {
+    banner.querySelectorAll('.bg').forEach(el => {
+      el.classList.remove('on');
+      setTimeout(() => el.remove(), 1000);
+    });
+    if (!url) return;
+    const el = document.createElement('div');
+    el.className = 'bg';
+    el.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`;
+    banner.prepend(el);
+    el.getBoundingClientRect(); // fuerza el layout para que la transición arranque
+    el.classList.add('on');
+  }
+
+  // ── Barra de progreso fluida ─────────────────────────────
+
+  function tick() {
+    if (state?.duration_ms) {
+      let progress = state.progress_ms || 0;
+      if (state.status === 'playing') progress += performance.now() - receivedAt;
+      progress = Math.min(progress, state.duration_ms);
+
+      fillEl.style.width = `${(progress / state.duration_ms) * 100}%`;
+      const second = Math.floor(progress / 1000);
+      if (second !== lastSecond) {
+        lastSecond = second;
+        elapsedEl.textContent = fmt(progress);
+      }
+      // Terminó la canción: pregunta ya por la siguiente
+      if (state.status === 'playing' && progress >= state.duration_ms && performance.now() - lastPoll > 2000) poll();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ── Reloj ────────────────────────────────────────────────
+
+  const timeFmt = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' });
+  const dateFmt = new Intl.DateTimeFormat(lang, { weekday: 'short', month: 'short', day: 'numeric' });
+  function clock() {
+    const now = new Date();
+    timeEl.textContent = timeFmt.format(now);
+    dateEl.textContent = dateFmt.format(now);
+    if (state?.status === 'recent') renderStatus();
+  }
+
+  // ── Arranque ─────────────────────────────────────────────
+  // Solo consulta mientras el banner se ve en pantalla
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) poll();
+    }).observe(banner);
+  } else {
+    poll();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  window.addEventListener('resize', () => requestAnimationFrame(fitTitle));
+  document.fonts?.ready.then(fitTitle);
+
+  clock();
+  setInterval(clock, 10000);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
