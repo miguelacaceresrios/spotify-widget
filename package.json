@@ -1,7 +1,7 @@
 {
   "name": "spotify-widget",
-  "version": "2.0.0",
-  "description": "Banner de Spotify en tiempo real para el footer de tu web, listo para Vercel",
+  "version": "2.1.0",
+  "description": "Banner de Spotify para tu perfil de GitHub o tu web, listo para Vercel",
   "private": true,
   "type": "module",
   "repository": {
@@ -12,7 +12,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "vercel dev"
+    "dev": "vercel dev",
+    "test": "node --test"
   },
   "dependencies": {
     "redis": "6.2.1"

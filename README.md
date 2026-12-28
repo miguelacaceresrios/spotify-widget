@@ -1,4 +1,6 @@
-# 🎧 spotify-widget
+# spotify-widget
+
+[![CI](https://github.com/miguelacaceresrios/spotify-widget/actions/workflows/ci.yml/badge.svg)](https://github.com/miguelacaceresrios/spotify-widget/actions/workflows/ci.yml)
 
 Banner que muestra lo que estás escuchando en Spotify, para tu **perfil de GitHub** o para tu web.
 
@@ -9,8 +11,6 @@ Banner que muestra lo que estás escuchando en Spotify, para tu **perfil de GitH
 - Si no suena nada, muestra lo último que escuchaste ("Escuchado hace 2 horas")
 - Funciona con podcasts
 - **Gratis**: corre en el plan Hobby de Vercel con un Redis gratis; no necesita un servidor propio
-
----
 
 ## Cómo funciona
 
@@ -30,8 +30,6 @@ Tu web          ──iframe──▶ public/index.html ─┴─▶ Spotify
 | `api/login.js` · `api/callback.js` | Conectan (o reconectan) tu cuenta de Spotify y guardan el token |
 | `api/status.js` | Diagnóstico: qué falta configurar y cuántos días le quedan al token |
 | `lib/` | Tokens, almacenamiento, dibujo del SVG y utilidades |
-
----
 
 ## Instalación
 
@@ -79,7 +77,7 @@ Funciona con cualquiera de estas dos opciones:
    ```
 2. En **User Management**, verifica que esté tu cuenta de Spotify.
 3. Abre `https://tu-proyecto.vercel.app/api/login?key=TU_WIDGET_ADMIN_KEY` y acepta los permisos.
-4. Listo 🎶 Aparece "¡Conectado!" y un botón para agregar el recordatorio de renovación a Google Calendar.
+4. Listo. Aparece "¡Conectado!" y un botón para agregar el recordatorio de renovación a Google Calendar.
 
 Para revisar que todo esté bien, abre `https://tu-proyecto.vercel.app/api/status`:
 
@@ -87,9 +85,7 @@ Para revisar que todo esté bien, abre `https://tu-proyecto.vercel.app/api/statu
 { "configured": true, "storage": "redis", "admin_key": true, "token": "ok", "days_left": 180 }
 ```
 
----
-
-## 🔄 Renovar cada 6 meses
+## Renovar cada 6 meses
 
 Desde junio de 2026, Spotify hace que los refresh tokens **venzan 6 meses después de autorizar**,
 y refrescarlos no alarga ese plazo. No hay forma de evitarlo, pero renovarlo toma un minuto:
@@ -98,7 +94,7 @@ y refrescarlos no alarga ese plazo. No hay forma de evitarlo, pero renovarlo tom
 2. Acepta en Spotify.
 
 Con Redis no hay que tocar nada en Vercel. Para saber cuándo te toca:
-- Usa el botón **📅 Agregar recordatorio a Google Calendar** que aparece al conectar. Crea un aviso 7 días antes.
+- Usa el botón **Agregar recordatorio a Google Calendar** que aparece al conectar. Crea un aviso 7 días antes.
 - O revisa `days_left` en `/api/status`.
 
 Si se te pasa la fecha, el banner muestra "Sin conexión con Spotify" hasta que lo renueves.
@@ -114,8 +110,6 @@ Si no conectas Upstash, `/api/callback` te muestra el token para que lo copies:
 La primera vez puedes entrar a `/api/login` sin clave. Para renovarlo más adelante necesitas `?key=TU_WIDGET_ADMIN_KEY`,
 y después tienes que reemplazar la variable y redesplegar otra vez.
 </details>
-
----
 
 ## Ponerlo en tu perfil de GitHub
 
@@ -160,8 +154,6 @@ Funcionan en las dos versiones: `/api/banner?lang=en&rounded=0` o `/?lang=en&rou
 | `?rounded=0` | Sin esquinas redondeadas |
 | `?demo` | Datos de ejemplo, sin conectarse a Spotify |
 
----
-
 ## Personalización
 
 | Qué | Imagen de GitHub (`lib/svg.js`) | Versión web (`public/index.html`) |
@@ -172,8 +164,6 @@ Funcionan en las dos versiones: `/api/banner?lang=en&rounded=0` o `/?lang=en&rou
 | Frecuencia de consulta | cada recarga del perfil | `POLL_MS` |
 
 La fuente es [Poppins](https://github.com/itfoundry/Poppins) (licencia OFL, incluida en `assets/fonts/`).
-
----
 
 ## Problemas comunes
 
@@ -193,3 +183,12 @@ Empieza siempre por `/api/status`: te dice qué falta.
 | `DEPLOYMENT_NOT_FOUND` | El dominio no apunta a ningún deploy: haz deploy de nuevo desde **Deployments** |
 
 > 🔒 Las claves van **solo** en las variables de entorno de Vercel. Nunca subas un `.env` con valores reales.
+
+## Pruebas
+
+```bash
+npm ci
+npm test
+```
+
+No llaman a Spotify: usan respuestas de mentira para comprobar la renovación del token, la espera cuando Spotify lo pide, el inicio de sesión y que el SVG salga bien formado con cualquier título.

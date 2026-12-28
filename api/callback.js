@@ -68,7 +68,7 @@ export default async function handler(req, res) {
   const reminder = `
     <p>Spotify pide volver a conectar cada 6 meses. Este token vence el <b>${formatDate(expiresAt)}</b>.</p>
     <a class="button" href="${escapeHtml(reminderLink(expiresAt, origin))}" target="_blank" rel="noopener">
-      📅 Agregar recordatorio a Google Calendar
+      Agregar recordatorio a Google Calendar
     </a>`;
 
   if (hasRedis()) {
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
       return sendPage(res, 500, 'No se pudo guardar el token',
         `<p><code>${escapeHtml(err.message)}</code></p><p>Revisa <code>REDIS_URL</code> (o la conexión de Upstash) en Vercel → Storage.</p>`);
     }
-    return sendPage(res, 200, '¡Conectado! 🎧',
+    return sendPage(res, 200, '¡Conectado!',
       `<p>${account ? `Cuenta: <b>${escapeHtml(account)}</b>. ` : ''}El widget ya está mostrando tu música,
          no tienes que tocar nada más en Vercel.</p>
        ${reminder}
@@ -96,6 +96,6 @@ export default async function handler(req, res) {
        <li>Ve a <b>Deployments</b> → los tres puntitos del último → <b>Redeploy</b>.</li>
      </ol>
      <p>No se lo pases a nadie: con esto se puede ver lo que escuchas.</p>
-     <p>💡 Si conectas Redis (README), la próxima vez el token se guarda solo.</p>
+     <p>Si conectas Redis (README), la próxima vez el token se guarda solo.</p>
      ${reminder}`);
 }
